@@ -20,6 +20,13 @@ resource "aws_iam_role_policy_attachment" "cmdb_ec2_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# Lets the CloudWatch agent on the server send disk and memory metrics (see the
+# ec2_disk_used and ec2_memory_used alarms in cloudwatch-alarms.tf).
+resource "aws_iam_role_policy_attachment" "cmdb_ec2_cloudwatch_agent" {
+  role       = aws_iam_role.cmdb_ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
 resource "aws_iam_role_policy" "cmdb_ec2_tomcat_bucket" {
   name = "tomcat-bucket-read"
   role = aws_iam_role.cmdb_ec2.id
