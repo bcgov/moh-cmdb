@@ -42,7 +42,11 @@ resource "aws_instance" "cmdb" {
   }
 
   # user_data.sh downloads from the tomcat bucket at first boot, so the read policy must exist first.
-  depends_on = [aws_iam_role_policy.cmdb_ec2_tomcat_bucket]
+  # It also starts the CloudWatch agent, which needs its policy to send metrics.
+  depends_on = [
+    aws_iam_role_policy.cmdb_ec2_tomcat_bucket,
+    aws_iam_role_policy_attachment.cmdb_ec2_cloudwatch_agent,
+  ]
 
   lifecycle {
     # The app is installed by hand on this box; without this a new AL2023 AMI

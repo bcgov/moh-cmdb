@@ -125,3 +125,32 @@ EOF
 systemctl daemon-reload
 systemctl enable --now tomcat
 systemctl enable --now tomcat-access-log-cleanup.timer
+
+# CloudWatch agent: reports disk and memory use for the ec2_disk_used and ec2_memory_used
+# alarms. This is last on purpose, after Tomcat is running: a failure here only logs a
+# message and must never stop the app from coming up. "set -e" does not apply inside a
+# function called with "||", so each step checks its own result.
+setup_cloudwatch_agent() {
+  dnf install -y amazon-cloudwatch-agent || return 1
+
+  cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'EOF'
+{
+  "agent": { "metrics_collection_interval": 60 },
+  "metrics": {
+    "append_dimensions": { "InstanceId": "$${aws:InstanceId}" },
+    "metrics_collected": {
+      "disk": {
+        "measurement": ["used_percent"],
+        "resources": ["/"],
+        "drop_device": true
+      },
+      "mem": { "measurement": ["mem_used_percent"] }
+    }
+  }
+}
+EOF
+
+  /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+    -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json -s || return 1
+}
+setup_cloudwatch_agent || echo "CloudWatch agent setup failed. Install it by hand (see the alert enhancements plan)." >&2

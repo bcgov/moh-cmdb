@@ -82,7 +82,7 @@ There are two environments, **test** and **prod**, each its own AWS account with
 | RDS PostgreSQL, DB password in Secrets Manager | `rds.tf`, `secretmanager.tf` |
 | Daily EBS snapshots (7 kept) | `snapshots.tf` |
 | Nightly OS patching through SSM, with snapshot check first | `patching.tf` |
-| CloudWatch alarms and email alerts (SNS) | `cloudwatch-alarms.tf`, `sns.tf` |
+| CloudWatch alarms and email alerts (SNS). What each alarm means: [alarms.md](alarms.md) | `cloudwatch-alarms.tf`, `sns.tf` |
 | Network lookups (VPC, subnets, security groups) | `network.tf` |
 
 **Not built by Terraform (done by hand):**
@@ -90,6 +90,8 @@ There are two environments, **test** and **prod**, each its own AWS account with
 - The VPC, subnets, security groups and shared ALB already exist. Terraform only looks them up by name and tag.
 - The S3 bucket `<account-id>-tomcat` holds the Tomcat tarball and the CMDBuild WAR for first boot.
   It is created by Terraform, but you upload the files.
+- The CloudWatch agent on the existing servers, which feeds the disk and memory alarms, is installed by hand.
+  New servers get it from `user_data.sh`. See [alarms.md](alarms.md).
 - CMDBuild's config files in `/u01/tomcat/conf/cmdbuild<Env>/` (such as `database.conf`) are put there by hand.
 - CMDBuild's own settings, including the OAuth login, live in its database and are set in the admin UI.
 
@@ -105,7 +107,7 @@ port 5432, instance class `db.t3.micro`. It sits in the Data subnets behind the 
 | Maintenance window | Monday 00:00 to 03:00 |
 | Monitoring | Enhanced monitoring every 30 seconds |
 | Deletion protection | Not enabled (the setting is commented out in `rds.tf`) |
-| Alarms | CPU, connections, disk queue depth and free storage (`cloudwatch-alarms.tf`) |
+| Alarms | CPU, connections, disk queue depth and free storage (`cloudwatch-alarms.tf`). See [alarms.md](alarms.md). |
 
 **Secrets (AWS Secrets Manager):** two secrets per environment.
 
