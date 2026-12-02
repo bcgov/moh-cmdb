@@ -80,5 +80,48 @@ RestartSec=10
 WantedBy=multi-user.target
 EOF
 
+# Log retention. catalina.out never rotates by default, and the access log has no cleanup.
+# catalina.out: logrotate (it ships with Amazon Linux and runs daily from logrotate.timer).
+# "su tomcat tomcat" is needed because the logs folder is group-writable (chmod g+rwX above),
+# and logrotate refuses to touch such a folder as root. copytruncate means no Tomcat restart.
+cat > /etc/logrotate.d/tomcat <<'EOF'
+/u01/tomcat/logs/catalina.out {
+    daily
+    rotate 14
+    compress
+    copytruncate
+    dateext
+    dateformat -%Y-%m-%d
+    missingok
+    notifempty
+    su tomcat tomcat
+}
+EOF
+chmod 644 /etc/logrotate.d/tomcat
+
+# Access logs: Tomcat already writes one dated file a day, so they only need old ones deleted.
+# logrotate cannot do that safely, and cron is not installed, so a systemd timer does it.
+cat > /etc/systemd/system/tomcat-access-log-cleanup.service <<'EOF'
+[Unit]
+Description=Delete Tomcat access logs older than 90 days
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/find /u01/tomcat/logs -maxdepth 1 -name 'localhost_access_log.*.txt' -mtime +90 -delete
+EOF
+
+cat > /etc/systemd/system/tomcat-access-log-cleanup.timer <<'EOF'
+[Unit]
+Description=Daily cleanup of old Tomcat access logs
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
 systemctl daemon-reload
 systemctl enable --now tomcat
+systemctl enable --now tomcat-access-log-cleanup.timer
