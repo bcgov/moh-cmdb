@@ -17,6 +17,10 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_utilization" {
     aws_sns_topic.cmdb-sns.arn
   ]
 
+  ok_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
   dimensions = {
     DBInstanceIdentifier = module.postgres_rds.db_instance_identifier
   }
@@ -34,6 +38,10 @@ resource "aws_cloudwatch_metric_alarm" "rds_db_connections" {
   alarm_description   = "[${upper(var.target_env)}] Alarm when the number of database connections exceeds 100 for 2 consecutive periods"
 
   alarm_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
+  ok_actions = [
     aws_sns_topic.cmdb-sns.arn
   ]
 
@@ -56,6 +64,10 @@ resource "aws_cloudwatch_metric_alarm" "rds_disk_queue_depth" {
     aws_sns_topic.cmdb-sns.arn
   ]
 
+  ok_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
   dimensions = {
     DBInstanceIdentifier = module.postgres_rds.db_instance_identifier
   }
@@ -73,6 +85,10 @@ resource "aws_cloudwatch_metric_alarm" "rds_free_storage_space" {
   alarm_description   = "[${upper(var.target_env)}] Alarm when RDS free storage space drops below 2 GiB"
 
   alarm_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
+  ok_actions = [
     aws_sns_topic.cmdb-sns.arn
   ]
 
@@ -101,6 +117,10 @@ resource "aws_cloudwatch_metric_alarm" "ec2_cpu_utilization" {
     aws_sns_topic.cmdb-sns.arn
   ]
 
+  ok_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
   dimensions = {
     InstanceId = aws_instance.cmdb.id
   }
@@ -118,6 +138,10 @@ resource "aws_cloudwatch_metric_alarm" "ec2_status_check_failed" {
   alarm_description   = "[${upper(var.target_env)}] Alarm when the EC2 instance or system status check fails for 2 consecutive minutes"
 
   alarm_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
+  ok_actions = [
     aws_sns_topic.cmdb-sns.arn
   ]
 
@@ -190,6 +214,10 @@ resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_hosts" {
   alarm_description   = "[${upper(var.target_env)}] Alarm when any target in the app target group is unhealthy for 2 consecutive minutes"
 
   alarm_actions = [
+    aws_sns_topic.cmdb-sns.arn
+  ]
+
+  ok_actions = [
     aws_sns_topic.cmdb-sns.arn
   ]
 
