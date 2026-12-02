@@ -18,7 +18,7 @@ Logs live in `/u01/tomcat/logs/` (CMDBuild's archived copies in `archive/`). Cle
 | `cmdbuild<Env>_sql.log` | CMDBuild | Live file up to 100 MB plus one archived copy (it overwrites itself) |
 | `cmdbuild<Env>_ddl.log` | CMDBuild | 10 numbered files |
 | `catalina.*.log`, `localhost.*.log`, manager logs | Tomcat (`conf/logging.properties`, `maxDays = 90`) | 90 days |
-| `catalina.out` | **Rule 1**: `logrotate` | Rotated daily, last 14 kept, compressed, named `catalina.out-YYYY-MM-DD.gz` |
+| `catalina.out` | **Rule 1**: `logrotate` | Rotated daily, last 14 kept, compressed, named `catalina.out-YYYY-MM-DD.gz` (the date it was rotated), next to the live file, not in `archive/` |
 | `localhost_access_log.*.txt` | **Rule 2**: systemd timer | 90 days (a file is deleted once it is 91 or more days old) |
 
 `<Env>` is `Test` or `Prod`. Only `catalina.out` and the access logs had no cleanup before; Rules 1 and 2 cover them. Do not point
@@ -89,6 +89,7 @@ systemctl list-timers | grep -E "logrotate|tomcat-access"      # both timers hav
 sudo sh -c 'ls -lh /u01/tomcat/logs/catalina.out*'             # small live file plus dated .gz copies
 sudo systemctl status tomcat-access-log-cleanup.service --no-pager   # last run: status=0/SUCCESS
 sudo logrotate -d /etc/logrotate.d/tomcat                      # no errors (-d changes nothing)
+sudo journalctl -u logrotate.service -u tomcat-access-log-cleanup.service --since "yesterday" --no-pager   # "Finished", no errors
 df -h /u01                                                     # free space
 ```
 
@@ -103,6 +104,8 @@ the wildcard before `sudo` runs.
 | Access logs older than 90 days are still there | Timer not enabled, or files are not yet 91 days old | `systemctl is-enabled tomcat-access-log-cleanup.timer`, then check the service status |
 | Disk filling up | One log growing | `sudo du -sh /u01/tomcat/logs/* \| sort -h`. `_sql.log` can reach 100 MB and `catalina.out` grows between rotations; both are expected |
 | Rotated log is missing a few lines | `copytruncate` | Expected, not a fault |
+| `systemctl status` of a cleanup job shows `inactive (dead)` with no run details | systemd forgets finished one-shot jobs | Use the `journalctl` command above; `logrotate.status` and the dated `.gz` also prove it ran |
+| Live `catalina.out` is not empty right after rotation | Tomcat keeps writing to it | Normal. Only a quiet server ends up with a small or empty file |
 
 Do not run `sudo logrotate -f` without `-d` unless you mean it: it really rotates the file, and a second forced run on the same day
 would try to reuse the same dated name.
@@ -127,7 +130,7 @@ Do the same change on **both** TEST and PROD, then in Terraform (next section).
 
 ## Keeping new instances consistent
 
-`Infrastructure/user_data.sh` runs once, as root, when an instance is first created. It should contain the same three files
+`Infrastructure/user_data.sh` runs once, as root, when an instance is first created. It contains the same three files
 (`/etc/logrotate.d/tomcat` and the two systemd unit files), followed by `systemctl daemon-reload` and
 `systemctl enable --now tomcat-access-log-cleanup.timer`.
 
