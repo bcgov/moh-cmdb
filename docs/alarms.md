@@ -22,23 +22,23 @@ EventBridge rule (patch run failed) ────────┘
 
 ## The alarms
 
-| Area | Alarm (`-<env>` at the end) | Fires when | Sends OK email when it clears? |
-|---|---|---|---|
-| Database | `rds-cpu-utilization-cmdb` | CPU above 70% for 3 minutes | No |
-| | `rds-db-connections-cmdb` | 100 or more connections for 10 minutes | No |
-| | `rds-disk-queue-depth-cmdb` | More than 10 waiting disk requests for 10 minutes | No |
-| | `rds-free-storage-space-cmdb` | Free storage below 2 GiB | No |
-| Server | `ec2-cpu-utilization-cmdb` | CPU 80% or more for 10 minutes | No |
-| | `ec2-status-check-failed-cmdb` | AWS instance or hardware check fails for 2 minutes. Muted on patch nights. | No |
-| | `ec2-disk-used-cmdb` | Server disk (`/`) 80% full or more for 15 minutes | **Yes** |
-| | `ec2-memory-used-cmdb` | Server memory 90% or more for 15 minutes | **Yes** |
-| App | `alb-unhealthy-hosts-cmdb` | Load balancer health check on `/cmdbuild<Env>/` fails for 2 minutes: Tomcat or CMDBuild is down or not answering. Muted on patch nights. | No |
-| Patching | `cmdb-<env>-patching-failed` (an EventBridge rule, not an alarm) | The nightly patch run ends as Failed, TimedOut or Cancelled | Not applicable |
+| Area | Alarm (`-<env>` at the end) | Fires when |
+|---|---|---|
+| Database | `rds-cpu-utilization-cmdb` | CPU above 70% for 3 minutes |
+| | `rds-db-connections-cmdb` | 100 or more connections for 10 minutes |
+| | `rds-disk-queue-depth-cmdb` | More than 10 waiting disk requests for 10 minutes |
+| | `rds-free-storage-space-cmdb` | Free storage below 2 GiB |
+| Server | `ec2-cpu-utilization-cmdb` | CPU 80% or more for 10 minutes |
+| | `ec2-status-check-failed-cmdb` | AWS instance or hardware check fails for 2 minutes. Muted on patch nights. |
+| | `ec2-disk-used-cmdb` | Server disk (`/`) 80% full or more for 15 minutes |
+| | `ec2-memory-used-cmdb` | Server memory 90% or more for 15 minutes |
+| App | `alb-unhealthy-hosts-cmdb` | Load balancer health check on `/cmdbuild<Env>/` fails for 2 minutes: Tomcat or CMDBuild is down or not answering. Muted on patch nights. |
+| Patching | `cmdb-<env>-patching-failed` (an EventBridge rule, not an alarm) | The nightly patch run ends as Failed, TimedOut or Cancelled |
 
 Notes:
 
-- **Only the disk and memory alarms (`ec2-disk-used`, `ec2-memory-used`) send an "OK" email.** The others email when they fire and say nothing when they clear.
-  Check the alarm's state in CloudWatch to see whether it has recovered.
+- **Every alarm sends an "OK" email when it clears**, so you do not have to check CloudWatch to see that it has recovered. The patching-failed
+  email has no OK counterpart: a successful run sends nothing.
 - The server disk is 8 GB. At 80% there is still about 1.6 GB free, so treat the alarm as "look soon", not "outage".
 
 ## When an alarm fires: what to check
@@ -105,4 +105,3 @@ The disk and memory thresholds are 80% and 90%. If they fire in normal use, look
 - Missing patches: nothing alerts when patches are waiting. Only a failed patch run is emailed.
 - Application errors in the Tomcat or CMDBuild logs. The logs are files on the server only.
 - Errors at the front end (CloudFront and API Gateway). Only the last hop, the load balancer to the server, has an alarm.
-- Recovery emails for the alarms other than disk and memory.
