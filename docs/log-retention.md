@@ -14,12 +14,16 @@ Logs live in `/u01/tomcat/logs/` (CMDBuild's archived copies in `archive/`). Cle
 
 | Log | Cleaned by | What is kept |
 |---|---|---|
-| `cmdbuild<Env>.log`, `_job`, `_req`, `_sys` | CMDBuild (`conf/cmdbuild<Env>/logback.xml`) | New file daily or at 100 MB, gzipped into `archive/`, 90 days, archive capped at 500 MB |
+| `cmdbuild<Env>.log`, `_job`, `_req`, `_sys` | CMDBuild (`conf/cmdbuild<Env>/logback.xml`) | New file daily or at 100 MB, gzipped into `archive/`, kept 90 days, each log type's archive capped at 500 MB |
 | `cmdbuild<Env>_sql.log` | CMDBuild | Live file up to 100 MB plus one archived copy (it overwrites itself) |
 | `cmdbuild<Env>_ddl.log` | CMDBuild | 10 numbered files |
 | `catalina.*.log`, `localhost.*.log`, manager logs | Tomcat (`conf/logging.properties`, `maxDays = 90`) | 90 days |
 | `catalina.out` | **Rule 1**: `logrotate` | Rotated daily, last 14 kept, compressed, named `catalina.out-YYYY-MM-DD.gz` (the date it was rotated), next to the live file, not in `archive/` |
 | `localhost_access_log.*.txt` | **Rule 2**: systemd timer | 90 days (a file is deleted once it is 91 or more days old) |
+
+The CMDBuild rows come from the `logback.xml` that CMDBuild keeps on the server (`conf/cmdbuild<Env>/logback.xml`, settings
+`CM_LOG_FILE_SIZE_MAX`, `CM_LOG_ARCHIVE_SIZE_MAX`, `CM_LOG_RETENTION_PERIOD`). The cap is per log type because each log type has its own
+logback rolling policy, and logback's `totalSizeCap` applies to one policy's archive files.
 
 `<Env>` is `Test` or `Prod`. Only `catalina.out` and the access logs had no cleanup before; Rules 1 and 2 cover them. Do not point
 `logrotate` at the other logs, or two tools will fight over the same files.
@@ -85,12 +89,26 @@ A systemd timer is used because `cron` is not installed on these servers.
 ## Routine checks (read-only)
 
 ```bash
-systemctl list-timers | grep -E "logrotate|tomcat-access"      # both timers have a next run (00:00 UTC)
-sudo sh -c 'ls -lh /u01/tomcat/logs/catalina.out*'             # small live file plus dated .gz copies
-sudo systemctl status tomcat-access-log-cleanup.service --no-pager   # last run: status=0/SUCCESS
-sudo logrotate -d /etc/logrotate.d/tomcat                      # no errors (-d changes nothing)
+# Did the jobs run? (both timers run at 00:00 UTC)
+systemctl list-timers | grep -E "logrotate|tomcat-access"
 sudo journalctl -u logrotate.service -u tomcat-access-log-cleanup.service --since "yesterday" --no-pager   # "Finished", no errors
+sudo grep catalina /var/lib/logrotate/logrotate.status         # date of the last catalina.out rotation
+sudo logrotate -d /etc/logrotate.d/tomcat                      # config check, no errors (-d changes nothing)
+
+# catalina.out copies
+sudo sh -c 'ls -lh /u01/tomcat/logs/catalina.out*'             # live file plus dated .gz copies
+sudo sh -c 'ls /u01/tomcat/logs/catalina.out-*.gz | wc -l'     # never more than 14
+
+# Access logs
+sudo find /u01/tomcat/logs -maxdepth 1 -name 'localhost_access_log.*.txt' | wc -l      # file count
+sudo find /u01/tomcat/logs -maxdepth 1 -name 'localhost_access_log.*.txt' -mtime +90   # prints nothing when cleanup works
+
+# Disk and size
 df -h /u01                                                     # free space
+sudo du -sh /u01/tomcat/logs                                   # total log size
+sudo sh -c 'ls -lhS /u01/tomcat/logs | head -10'               # largest files first
+
+systemctl is-active tomcat                                     # active (rotation never restarts it)
 ```
 
 Use `sudo sh -c '...'` or `sudo find` for anything with a `*`: your normal login cannot read `/u01/tomcat/logs`, so it cannot expand
