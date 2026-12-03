@@ -37,7 +37,7 @@ CMDBuild 4.2 is marked "no longer actively maintained" on its documentation site
 | Change | Moves alone? | Notes |
 |---|---|---|
 | Java patch update within 17 (17.0.x) | Yes | Within the same major version. Nightly OS patching does this; see "What patching covers". |
-| Java 17 to a newer major (21, 25) | **No, not on CMDBuild 4.2** | CMDBuild 4.2 states Java 17. A newer Java is outside the vendor's stated support until CMDBuild itself moves. |
+| Java 17 to a newer major (21, 25) | **No, not on CMDBuild 4.2** | CMDBuild 4.2 states Java 17. A newer Java is outside the vendor's stated support until CMDBuild itself moves. Steps if you still try it on TEST: [java-upgrade-runbook.md](java-upgrade-runbook.md). |
 | Tomcat patch update within 10.1.x | Yes | Safe within CMDBuild 4.2. Applied by hand. |
 | Tomcat 10.1 to 11 | **Not confirmed** | CMDBuild 4.2 says "10.x or later" (recommended 10.1.52) but does not say 11 was tested with it. Tomcat 11 needs Java 17 or later, which we have. CMDBuild 4.3 requires 11. Treat it as part of the CMDBuild upgrade unless CMDBuild confirms 4.2 on Tomcat 11. |
 | PostgreSQL minor update (17.x) | Yes | Within the range CMDBuild supports. |
