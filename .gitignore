@@ -33,3 +33,7 @@ override.tf.json
 .claude
 *.txt
 *.tfplan
+
+# Terraform-built Lambda zip
+Infrastructure/.build/
+__pycache__/

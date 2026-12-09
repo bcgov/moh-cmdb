@@ -9,6 +9,10 @@ terraform {
       source  = "hashicorp/random"
       version = "~> 3"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2"
+    }
   }
   required_version = ">= 1.11" # S3 backend use_lockfile (native state locking)
 }

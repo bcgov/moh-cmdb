@@ -29,5 +29,8 @@ generate "test_tfvars" {
   # Receives patching-failure emails and CloudWatch alarms. Each address must confirm the
   # SNS subscription email.
   alert_emails = ["Mid-tier.vic@cgi.com"]
+  # Server import pipeline (S3 -> Lambda -> CMDBuild API -> S3 report). See docs/server-import.md.
+  # Needs the platform team's OK for the Secrets Manager endpoint and the App SG rule.
+  import_enabled = true
   EOF
 }
