@@ -186,7 +186,7 @@ resource "aws_vpc_security_group_ingress_rule" "import_endpoints_from_lambda" {
   ip_protocol                  = "tcp"
   from_port                    = 443
   to_port                      = 443
-  description                  = "Lambda to the endpoints' network interfaces"
+  description                  = "Lambda to the endpoint network interfaces"
 }
 
 resource "aws_vpc_endpoint" "import" {
