@@ -25,12 +25,6 @@ variable "import_allow_create" {
   default     = true
 }
 
-variable "import_create_vpc_endpoints" {
-  description = "Create the Secrets Manager interface endpoint. Set false if the VPC already has them."
-  type        = bool
-  default     = true
-}
-
 locals {
   import_count  = var.import_enabled ? 1 : 0
   import_name   = "${var.application}-${var.target_env}-server-import"
@@ -123,83 +117,11 @@ resource "aws_secretsmanager_secret_version" "import_api" {
   }
 }
 
-# ---- Network: Lambda security group, App SG rule for 8080, VPC endpoints --------------------
-resource "aws_security_group" "import" {
-  count       = local.import_count
-  name        = "${local.import_name}-lambda"
-  description = "Server import Lambda: egress to Tomcat 8080 and VPC endpoints 443"
-  vpc_id      = data.aws_vpc.main.id
-  tags        = merge(local.common_tags, { Name = "${local.import_name}-lambda" })
-}
-
-resource "aws_vpc_security_group_egress_rule" "import_to_tomcat" {
-  count                        = local.import_count
-  security_group_id            = aws_security_group.import[0].id
-  referenced_security_group_id = data.aws_security_group.app.id
-  ip_protocol                  = "tcp"
-  from_port                    = var.app_port
-  to_port                      = var.app_port
-  description                  = "Tomcat on the CMDB instance"
-}
-
-resource "aws_vpc_security_group_egress_rule" "import_to_endpoints" {
-  count                        = local.import_count
-  security_group_id            = aws_security_group.import[0].id
-  referenced_security_group_id = aws_security_group.import[0].id
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
-  description                  = "Interface endpoints (Secrets Manager) that share this group"
-}
-
-# S3 is reached through the existing gateway endpoint, which routes to the S3 prefix list.
-data "aws_prefix_list" "s3" {
-  count = local.import_count
-  name  = "com.amazonaws.${var.aws_region}.s3"
-}
-
-resource "aws_vpc_security_group_egress_rule" "import_to_s3" {
-  count             = local.import_count
-  security_group_id = aws_security_group.import[0].id
-  prefix_list_id    = data.aws_prefix_list.s3[0].id
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
-  description       = "S3 through the gateway endpoint"
-}
-
-# Lets the Lambda reach Tomcat. This adds one rule to the shared App group.
-resource "aws_vpc_security_group_ingress_rule" "app_from_import" {
-  count                        = local.import_count
-  security_group_id            = data.aws_security_group.app.id
-  referenced_security_group_id = aws_security_group.import[0].id
-  ip_protocol                  = "tcp"
-  from_port                    = var.app_port
-  to_port                      = var.app_port
-  description                  = "Server import Lambda to Tomcat"
-}
-
-resource "aws_vpc_security_group_ingress_rule" "import_endpoints_from_lambda" {
-  count                        = local.import_count
-  security_group_id            = aws_security_group.import[0].id
-  referenced_security_group_id = aws_security_group.import[0].id
-  ip_protocol                  = "tcp"
-  from_port                    = 443
-  to_port                      = 443
-  description                  = "Lambda to the endpoint network interfaces"
-}
-
-resource "aws_vpc_endpoint" "import" {
-  for_each = var.import_enabled && var.import_create_vpc_endpoints ? toset(["secretsmanager"]) : toset([])
-
-  vpc_id              = data.aws_vpc.main.id
-  service_name        = "com.amazonaws.${var.aws_region}.${each.value}"
-  vpc_endpoint_type   = "Interface"
-  subnet_ids          = data.aws_subnets.app.ids
-  security_group_ids  = [aws_security_group.import[0].id]
-  private_dns_enabled = true
-  tags                = merge(local.common_tags, { Name = "${local.import_name}-${each.value}" })
-}
+# ---- Network ---------------------------------------------------------------------------------
+# The Lambda runs in the App subnets and uses the existing App security group. That group already
+# allows all traffic from itself ("Allow East/West Communication Inbound") and all outbound, so
+# no new security group, ingress rule or VPC endpoint is needed (the org SCP blocks those).
+# Outbound AWS API calls (Secrets Manager) go through the VPC's default route to the transit gateway.
 
 # ---- Lambda ---------------------------------------------------------------------------------
 data "archive_file" "import" {
@@ -291,7 +213,7 @@ resource "aws_lambda_function" "import" {
 
   vpc_config {
     subnet_ids         = data.aws_subnets.app.ids
-    security_group_ids = [aws_security_group.import[0].id]
+    security_group_ids = [data.aws_security_group.app.id]
   }
 
   depends_on = [aws_cloudwatch_log_group.import, aws_iam_role_policy_attachment.import_vpc]
