@@ -123,16 +123,6 @@ resource "aws_secretsmanager_secret_version" "import_api" {
 # no new security group, ingress rule or VPC endpoint is needed (the org SCP blocks those).
 # Outbound AWS API calls (Secrets Manager) go through the VPC's default route to the transit gateway.
 
-# TEMPORARY (step 1 of 2): the old Lambda security group stays until the Lambda has moved to App,
-# then it is deleted in the next change (deleting it in the same apply deadlocks on the Lambda ENIs).
-resource "aws_security_group" "import" {
-  count       = local.import_count
-  name        = "${local.import_name}-lambda"
-  description = "Server import Lambda: egress to Tomcat 8080 and VPC endpoints 443"
-  vpc_id      = data.aws_vpc.main.id
-  tags        = merge(local.common_tags, { Name = "${local.import_name}-lambda" })
-}
-
 # ---- Lambda ---------------------------------------------------------------------------------
 data "archive_file" "import" {
   count       = local.import_count
